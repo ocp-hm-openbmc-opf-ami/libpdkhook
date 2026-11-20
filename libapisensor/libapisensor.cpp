@@ -408,13 +408,26 @@ double getProcessor2Status([[maybe_unused]] const std::string& sensorName)
 
 double getWatchdogStatus(const std::string& actionName)
 {
+    std::string action = actionName;
     if (actionName == "Watchdog2" ||
         actionName == "/xyz/openbmc_project/watchdog/host0")
     {
-        return 0;
+        const std::string watchdogPath = "/xyz/openbmc_project/watchdog/host0";
+        const auto connection = getSdBus();
+        std::map<std::string, std::vector<std::string>> owners;
+        if (!dbus::callMethodWithReply(
+                connection, mapperService, mapperPath, mapperIntf, "GetObject",
+                owners, watchdogPath,
+                std::vector<std::string>{libapisensor::watchdogIntf}) ||
+            owners.empty() ||
+            !dbus::getProperty(connection, owners.begin()->first, watchdogPath,
+                               libapisensor::watchdogIntf, "ExpireAction",
+                               action))
+        {
+            return 0;
+        }
     }
 
-    std::string action = actionName;
     const auto separator = action.rfind('.');
     if (separator != std::string::npos)
     {
